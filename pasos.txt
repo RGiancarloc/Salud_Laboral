@@ -1,0 +1,12 @@
+1. set PATH=%PATH%;D:\programas\postgre\bin
+
+2. python scripts/setup_db.py
+
+3. .\.venv\Scripts\activate
+
+4. cd backend && python -m app.main 
+
+5. cd D:\universidad\ing de software 2\unidad 3\salud_laboral_python
+
+6. cd frontend && streamlit run streamlit_app.py
+

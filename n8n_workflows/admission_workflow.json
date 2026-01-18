@@ -1,0 +1,231 @@
+{
+  "name": "Proceso de Admisión Completo",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nueva-admision",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-1",
+      "name": "Webhook - Nueva Admisión",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM pacientes WHERE dni = $1",
+        "options": {}
+      },
+      "id": "postgres-1",
+      "name": "Verificar Paciente Existente",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $json.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-1",
+      "name": "¿Paciente Existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "pacientes",
+          "mode": "list",
+          "cachedResultName": "pacientes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dni": "={{ $('Webhook - Nueva Admisión').item.json.body.dni }}",
+            "nombre": "={{ $('Webhook - Nueva Admisión').item.json.body.nombre }}",
+            "apellido": "={{ $('Webhook - Nueva Admisión').item.json.body.apellido }}",
+            "fecha_nacimiento": "={{ $('Webhook - Nueva Admisión').item.json.body.fecha_nacimiento }}",
+            "sexo": "={{ $('Webhook - Nueva Admisión').item.json.body.sexo }}",
+            "telefono": "={{ $('Webhook - Nueva Admisión').item.json.body.telefono }}",
+            "email": "={{ $('Webhook - Nueva Admisión').item.json.body.email }}",
+            "direccion": "={{ $('Webhook - Nueva Admisión').item.json.body.direccion }}",
+            "empresa_id": "={{ $('Webhook - Nueva Admisión').item.json.body.empresa_id }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "postgres-2",
+      "name": "Crear Nuevo Paciente",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "admisiones",
+          "mode": "list",
+          "cachedResultName": "admisiones"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "paciente_id": "={{ $json.id }}",
+            "empresa_id": "={{ $('Webhook - Nueva Admisión').item.json.body.empresa_id }}",
+            "usuario_registro_id": "={{ $('Webhook - Nueva Admisión').item.json.body.usuario_id }}",
+            "fecha_admision": "={{ $('Webhook - Nueva Admisión').item.json.body.fecha_admision }}",
+            "motivo": "={{ $('Webhook - Nueva Admisión').item.json.body.motivo }}",
+            "estado": "Pendiente",
+            "total": "={{ $('Webhook - Nueva Admisión').item.json.body.total }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "postgres-3",
+      "name": "Crear Admisión",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "facturas",
+          "mode": "list",
+          "cachedResultName": "facturas"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "admision_id": "={{ $json.id }}",
+            "numero_factura": "={{ $json.numero_factura }}",
+            "fecha_emision": "={{ $json.fecha_emision }}",
+            "fecha_vencimiento": "={{ $json.fecha_vencimiento }}",
+            "subtotal": "={{ $json.subtotal }}",
+            "igv": "={{ $json.igv }}",
+            "total": "={{ $json.total }}",
+            "estado": "Pendiente",
+            "empresa_id": "={{ $('Webhook - Nueva Admisión').item.json.body.empresa_id }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "postgres-4",
+      "name": "Crear Factura Preliminar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sistema@clinicaocupacional.com",
+        "toEmail": "={{ $('Webhook - Nueva Admisión').item.json.body.email }}",
+        "subject": "Confirmación de Admisión - Clínica Ocupacional",
+        "emailType": "text",
+        "message": "=Estimado/a {{ $('Webhook - Nueva Admisión').item.json.body.nombre }} {{ $('Webhook - Nueva Admisión').item.json.body.apellido }},\n\nSu admisión ha sido registrada exitosamente para el día {{ $('Webhook - Nueva Admisión').item.json.body.fecha_admision }}.\n\nNúmero de admisión: {{ $('Crear Admisión').item.json.id }}\nPor favor, presentarse 15 minutos antes de su cita.\n\nSaludos,\nEquipo de Clínica Ocupacional",
+        "options": {}
+      },
+      "id": "email-1",
+      "name": "Enviar Email de Confirmación",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"message\": \"Admisión registrada exitosamente\", \"admision_id\": $('Crear Admisión').item.json.id } }}",
+        "options": {}
+      },
+      "id": "response-1",
+      "name": "Respuesta de Éxito",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": false, \"message\": \"El paciente ya existe en el sistema\" } }}",
+        "options": {}
+      },
+      "id": "response-2",
+      "name": "Respuesta de Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [850, 400]
+    }
+  ],
+  "connections": {
+    "Webhook - Nueva Admisión": {
+      "main": [[{"node": "Verificar Paciente Existente", "type": "main", "index": 0}]]
+    },
+    "Verificar Paciente Existente": {
+      "main": [[{"node": "¿Paciente Existe?", "type": "main", "index": 0}]]
+    },
+    "¿Paciente Existe?": {
+      "main": [
+        [{"node": "Crear Nuevo Paciente", "type": "main", "index": 0}],
+        [{"node": "Respuesta de Error", "type": "main", "index": 0}]
+      ]
+    },
+    "Crear Nuevo Paciente": {
+      "main": [[{"node": "Crear Admisión", "type": "main", "index": 0}]]
+    },
+    "Crear Admisión": {
+      "main": [[{"node": "Crear Factura Preliminar", "type": "main", "index": 0}]]
+    },
+    "Crear Factura Preliminar": {
+      "main": [[{"node": "Enviar Email de Confirmación", "type": "main", "index": 0}]]
+    },
+    "Enviar Email de Confirmación": {
+      "main": [[{"node": "Respuesta de Éxito", "type": "main", "index": 0}]]
+    }
+  }
+}

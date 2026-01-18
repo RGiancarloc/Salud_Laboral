@@ -1,0 +1,175 @@
+{
+  "name": "Generación y Notificación de Informe de Aptitud",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "concepto-aptitud-finalizado",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-2",
+      "name": "Webhook - Concepto Finalizado",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT ca.*, u.nombre as medico_nombre, u.apellido as medico_apellido FROM conceptos_aptitud ca JOIN usuarios u ON ca.medico_id = u.id WHERE ca.id = $1",
+        "options": {}
+      },
+      "id": "postgres-5",
+      "name": "Obtener Datos del Concepto",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT a.*, p.nombre as paciente_nombre, p.apellido as paciente_apellido, p.email as paciente_email, p.dni as paciente_dni, e.razon_social as empresa_nombre, e.email as empresa_email FROM admisiones a JOIN pacientes p ON a.paciente_id = p.id JOIN empresas e ON a.empresa_id = e.id WHERE a.id = $1",
+        "options": {}
+      },
+      "id": "postgres-6",
+      "name": "Obtener Datos de Admisión",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "operation": "generateHtmlTemplate",
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <title>Informe de Aptitud Laboral</title>\n  <style>\n    body { font-family: Arial, sans-serif; margin: 20px; }\n    .header { text-align: center; margin-bottom: 30px; }\n    .title { font-size: 24px; font-weight: bold; margin-bottom: 10px; }\n    .section { margin-bottom: 20px; }\n    .field { margin-bottom: 10px; }\n    .label { font-weight: bold; display: inline-block; width: 150px; }\n    .result { padding: 15px; background-color: #f0f0f0; border-radius: 5px; margin-top: 20px; }\n    .footer { margin-top: 50px; text-align: center; font-size: 12px; }\n    .signature { margin-top: 80px; text-align: center; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <div class=\"title\">INFORME DE APTITUD LABORAL</div>\n    <div>Expedido conforme a la Ley N° 29783 de Seguridad y Salud en el Trabajo</div>\n  </div>\n  \n  <div class=\"section\">\n    <h3>Datos del Trabajador</h3>\n    <div class=\"field\"><span class=\"label\">Nombres y Apellidos:</span> {{ $json.paciente_nombre }} {{ $json.paciente_apellido }}</div>\n    <div class=\"field\"><span class=\"label\">DNI:</span> {{ $json.paciente_dni }}</div>\n    <div class=\"field\"><span class=\"label\">Empresa:</span> {{ $json.empresa_nombre }}</div>\n  </div>\n  \n  <div class=\"section\">\n    <h3>Datos de la Evaluación</h3>\n    <div class=\"field\"><span class=\"label\">Fecha de Evaluación:</span> {{ $json.fecha_admision }}</div>\n    <div class=\"field\"><span class=\"label\">Médico Evaluador:</span> Dr. {{ $('Obtener Datos del Concepto').item.json.medico_nombre }} {{ $('Obtener Datos del Concepto').item.json.medico_apellido }}</div>\n  </div>\n  \n  <div class=\"result\">\n    <h3>Resultado de la Evaluación</h3>\n    <div class=\"field\"><span class=\"label\">Concepto de Aptitud:</span> <strong>{{ $('Obtener Datos del Concepto').item.json.concepto }}</strong></div>\n    <div class=\"field\"><span class=\"label\">Restricciones:</span> {{ $('Obtener Datos del Concepto').item.json.restricciones }}</div>\n    <div class=\"field\"><span class=\"label\">Observaciones:</span> {{ $('Obtener Datos del Concepto').item.json.observaciones }}</div>\n  </div>\n  \n  <div class=\"signature\">\n    <div>_____________________________</div>\n    <div>Firma del Médico Evaluador</div>\n    <div>{{ $('Obtener Datos del Concepto').item.json.medico_nombre }} {{ $('Obtener Datos del Concepto').item.json.medico_apellido }}</div>\n  </div>\n  \n  <div class=\"footer\">\n    <p>Este documento es válido únicamente con firma y sello del médico evaluador.</p>\n    <p>Fecha de emisión: {{ $now.toFormat('yyyy-MM-dd') }}</p>\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "id": "html-1",
+      "name": "Generar HTML del Informe",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "operation": "html",
+        "options": {}
+      },
+      "id": "pdf-1",
+      "name": "Convertir a PDF",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sistema@clinicaocupacional.com",
+        "toEmail": "={{ $('Obtener Datos de Admisión').item.json.paciente_email }}",
+        "subject": "Informe de Aptitud Laboral Disponible",
+        "emailType": "text",
+        "message": "=Estimado/a {{ $('Obtener Datos de Admisión').item.json.paciente_nombre }} {{ $('Obtener Datos de Admisión').item.json.paciente_apellido }},\n\nLe informamos que su informe de aptitud laboral ya está disponible.\n\nConcepto: {{ $('Obtener Datos del Concepto').item.json.concepto }}\nFecha de evaluación: {{ $('Obtener Datos de Admisión').item.json.fecha_admision }}\n\nEl informe ha sido generado y está disponible para su descarga.\n\nSaludos,\nEquipo de Clínica Ocupacional",
+        "options": {
+          "attachments": "data",
+          "attachmentsData": {
+            "attachment": [
+              {
+                "binaryProperty": "data",
+                "fileName": "=informe-aptitud-{{ $('Webhook - Concepto Finalizado').item.json.body.concepto_id }}.pdf"
+              }
+            ]
+          }
+        }
+      },
+      "id": "email-2",
+      "name": "Enviar Email al Paciente",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $('Obtener Datos de Admisión').item.json.empresa_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-2",
+      "name": "¿Empresa tiene Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1250, 400]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sistema@clinicaocupacional.com",
+        "toEmail": "={{ $('Obtener Datos de Admisión').item.json.empresa_email }}",
+        "subject": "=Informe de Aptitud Laboral - {{ $('Obtener Datos de Admisión').item.json.paciente_nombre }} {{ $('Obtener Datos de Admisión').item.json.paciente_apellido }}",
+        "emailType": "text",
+        "message": "=Estimados señores de {{ $('Obtener Datos de Admisión').item.json.empresa_nombre }},\n\nLe informamos que el informe de aptitud laboral del trabajador {{ $('Obtener Datos de Admisión').item.json.paciente_nombre }} {{ $('Obtener Datos de Admisión').item.json.paciente_apellido }} (DNI: {{ $('Obtener Datos de Admisión').item.json.paciente_dni }}) ya está disponible.\n\nConcepto: {{ $('Obtener Datos del Concepto').item.json.concepto }}\nFecha de evaluación: {{ $('Obtener Datos de Admisión').item.json.fecha_admision }}\n\nSaludos,\nEquipo de Clínica Ocupacional",
+        "options": {}
+      },
+      "id": "email-3",
+      "name": "Enviar Email a la Empresa",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1450, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"message\": \"Informe generado y notificado exitosamente\" } }}",
+        "options": {}
+      },
+      "id": "response-3",
+      "name": "Respuesta de Éxito",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1650, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - Concepto Finalizado": {
+      "main": [[{"node": "Obtener Datos del Concepto", "type": "main", "index": 0}]]
+    },
+    "Obtener Datos del Concepto": {
+      "main": [[{"node": "Obtener Datos de Admisión", "type": "main", "index": 0}]]
+    },
+    "Obtener Datos de Admisión": {
+      "main": [[{"node": "Generar HTML del Informe", "type": "main", "index": 0}]]
+    },
+    "Generar HTML del Informe": {
+      "main": [[{"node": "Convertir a PDF", "type": "main", "index": 0}]]
+    },
+    "Convertir a PDF": {
+      "main": [
+        [
+          {"node": "Enviar Email al Paciente", "type": "main", "index": 0},
+          {"node": "¿Empresa tiene Email?", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Enviar Email al Paciente": {
+      "main": [[{"node": "Respuesta de Éxito", "type": "main", "index": 0}]]
+    },
+    "¿Empresa tiene Email?": {
+      "main": [[{"node": "Enviar Email a la Empresa", "type": "main", "index": 0}]]
+    },
+    "Enviar Email a la Empresa": {
+      "main": [[{"node": "Respuesta de Éxito", "type": "main", "index": 0}]]
+    }
+  }
+}

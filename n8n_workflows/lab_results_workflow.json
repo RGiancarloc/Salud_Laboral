@@ -1,0 +1,169 @@
+{
+  "name": "Notificación de Resultados de Laboratorio",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "resultados-laboratorio-listos",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-3",
+      "name": "Webhook - Resultados Listos",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT lm.*, p.nombre as paciente_nombre, p.apellido as paciente_apellido, p.dni as paciente_dni, p.email as paciente_email, e.razon_social as empresa_nombre, e.email as empresa_email, te.nombre as examen_nombre FROM laboratorio_muestras lm JOIN admision_examenes ae ON lm.admision_examen_id = ae.id JOIN admisiones a ON ae.admision_id = a.id JOIN pacientes p ON a.paciente_id = p.id JOIN empresas e ON a.empresa_id = e.id JOIN tipo_examen te ON ae.tipo_examen_id = te.id WHERE lm.id = $1",
+        "options": {}
+      },
+      "id": "postgres-7",
+      "name": "Obtener Datos de Muestra",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM laboratorio_resultados WHERE muestra_id = $1",
+        "options": {}
+      },
+      "id": "postgres-8",
+      "name": "Obtener Resultados",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "laboratorio@clinicaocupacional.com",
+        "toEmail": "={{ $('Obtener Datos de Muestra').item.json.paciente_email }}",
+        "subject": "Resultados de Laboratorio Disponibles",
+        "emailType": "text",
+        "message": "=Estimado/a {{ $('Obtener Datos de Muestra').item.json.paciente_nombre }} {{ $('Obtener Datos de Muestra').item.json.paciente_apellido }},\n\nLe informamos que los resultados de su examen de {{ $('Obtener Datos de Muestra').item.json.examen_nombre }} ya están disponibles.\n\nPuede acceder a sus resultados a través de nuestro portal de pacientes.\n\nSaludos,\nDepartamento de Laboratorio - Clínica Ocupacional",
+        "options": {}
+      },
+      "id": "email-4",
+      "name": "Enviar Email al Paciente",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $('Obtener Datos de Muestra').item.json.empresa_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-3",
+      "name": "¿Empresa tiene Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [850, 400]
+    },
+    {
+      "parameters": {
+        "fromEmail": "laboratorio@clinicaocupacional.com",
+        "toEmail": "={{ $('Obtener Datos de Muestra').item.json.empresa_email }}",
+        "subject": "=Resultados de Laboratorio - {{ $('Obtener Datos de Muestra').item.json.paciente_nombre }} {{ $('Obtener Datos de Muestra').item.json.paciente_apellido }}",
+        "emailType": "text",
+        "message": "=Estimados señores de {{ $('Obtener Datos de Muestra').item.json.empresa_nombre }},\n\nLe informamos que los resultados de laboratorio del trabajador {{ $('Obtener Datos de Muestra').item.json.paciente_nombre }} {{ $('Obtener Datos de Muestra').item.json.paciente_apellido }} (DNI: {{ $('Obtener Datos de Muestra').item.json.paciente_dni }}) ya están disponibles.\n\nExamen: {{ $('Obtener Datos de Muestra').item.json.examen_nombre }}\n\nSaludos,\nDepartamento de Laboratorio - Clínica Ocupacional",
+        "options": {}
+      },
+      "id": "email-5",
+      "name": "Enviar Email a la Empresa",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1050, 400]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "laboratorio_muestras",
+          "mode": "list",
+          "cachedResultName": "laboratorio_muestras"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "estado": "Completada",
+            "fecha_entrega": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "postgres-9",
+      "name": "Actualizar Estado de Muestra",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"message\": \"Notificaciones enviadas exitosamente\" } }}",
+        "options": {}
+      },
+      "id": "response-4",
+      "name": "Respuesta de Éxito",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1450, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - Resultados Listos": {
+      "main": [[{"node": "Obtener Datos de Muestra", "type": "main", "index": 0}]]
+    },
+    "Obtener Datos de Muestra": {
+      "main": [[{"node": "Obtener Resultados", "type": "main", "index": 0}]]
+    },
+    "Obtener Resultados": {
+      "main": [
+        [
+          {"node": "Enviar Email al Paciente", "type": "main", "index": 0},
+          {"node": "¿Empresa tiene Email?", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Enviar Email al Paciente": {
+      "main": [[{"node": "Actualizar Estado de Muestra", "type": "main", "index": 0}]]
+    },
+    "¿Empresa tiene Email?": {
+      "main": [[{"node": "Enviar Email a la Empresa", "type": "main", "index": 0}]]
+    },
+    "Enviar Email a la Empresa": {
+      "main": [[{"node": "Actualizar Estado de Muestra", "type": "main", "index": 0}]]
+    },
+    "Actualizar Estado de Muestra": {
+      "main": [[{"node": "Respuesta de Éxito", "type": "main", "index": 0}]]
+    }
+  }
+}
